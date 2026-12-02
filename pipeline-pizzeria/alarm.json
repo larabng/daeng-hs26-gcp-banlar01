@@ -1,0 +1,65 @@
+{
+  "name": "projects/daeng-banlar01-x4q9/alertPolicies/5452976714559600049",
+  "displayName": "Pizzeria Workflow fehlgeschlagen",
+  "combiner": "OR",
+  "conditions": [
+    {
+      "conditionThreshold": {
+        "filter": "resource.type = \"workflows.googleapis.com/Workflow\" AND resource.label.workflow_id = one_of(\"pizzeria-elt\", \"pizzeria-pipeline\", \"pizzeria-pruefungen\") AND metric.type = \"workflows.googleapis.com/finished_execution_count\" AND metric.labels.status = \"FAILED\"",
+        "comparison": "COMPARISON_GT",
+        "duration": "0s",
+        "trigger": {
+          "count": 1
+        },
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_SUM",
+            "crossSeriesReducer": "REDUCE_SUM",
+            "groupByFields": [
+              "resource.label.workflow_id"
+            ]
+          }
+        ]
+      },
+      "displayName": "Workflow fehlgeschlagen (pizzeria-elt, pizzeria-pipeline, pizzeria-pruefungen)",
+      "name": "projects/daeng-banlar01-x4q9/alertPolicies/5452976714559600049/conditions/5452976714559598812"
+    },
+    {
+      "displayName": "Cloud-Run-Job fehlgeschlagen (ingest-pizzeria, transform-pizzeria)",
+      "conditionThreshold": {
+        "filter": "resource.type = \"cloud_run_job\" AND resource.label.job_name = one_of(\"ingest-pizzeria\", \"transform-pizzeria\") AND metric.type = \"run.googleapis.com/job/completed_task_attempt_count\" AND metric.labels.result = \"failed\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_SUM",
+            "crossSeriesReducer": "REDUCE_SUM",
+            "groupByFields": [
+              "resource.label.job_name"
+            ]
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0,
+        "duration": "0s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "**Owner:** Daniele (Daten) \u00b7 **Fachliche Eskalation:** Darren\n\n**Reaktion**\n1. **Execution \u00f6ffnen:** Console \u2192 Workflows \u2192 `pizzeria-elt` (bzw. `pizzeria-pipeline`, `pizzeria-pruefungen`) \u2192 Executions, oder Cloud Run \u2192 Jobs \u2192 `ingest-pizzeria` / `transform-pizzeria` \u2192 Ausf\u00fchrungen. Die Fehlermeldung nennt den Schritt; bei `check_gate` \u201eQualit\u00e4tsschranke geschlossen\u201c mit den nicht bestandenen Regeln.\n2. **Ergebnis lesen:** Scan `pizzeria-raw-quality`: `SELECT rule_name, rule_passed FROM checks.pizzeria_raw_quality ORDER BY job_start_time DESC LIMIT 9`. Alte Pipeline: `pruefergebnisse` f\u00fcr die genannte `pruef_zeit`.\n3. **Quarant\u00e4ne pr\u00fcfen:** Die abgelehnte Lieferung liegt in `pizzeria_raw.datenausschnitt` (Partition = \u00c4nderungsdatum der Datei) bzw. in `landing_datenausschnitt`.\n4. **Wiederherstellen:** korrigierte Datei derselben Version laden, z. B. `gcloud run jobs execute ingest-pizzeria --region europe-west6 --wait --update-env-vars DATEI=gs://<projekt>-raw/pizzeria/datenausschnitt_v2.csv`, dann `pizzeria-elt` ohne Argument starten.\n\nBis zur Korrektur gilt der letzte gepr\u00fcfte Stand in `pizzeria_marts` (und `pizzeria_dwh`). Eine abgelehnte Lieferung blockiert weitere L\u00e4ufe, bis eine korrigierte Datei derselben Version geladen ist."
+  },
+  "notificationChannels": [
+    "projects/daeng-banlar01-x4q9/notificationChannels/15121131607395052084"
+  ],
+  "enabled": true,
+  "alertStrategy": {
+    "notificationPrompts": [
+      "OPENED"
+    ],
+    "autoClose": "1800s"
+  }
+}

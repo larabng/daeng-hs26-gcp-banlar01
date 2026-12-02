@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: pizzeria_raw
+    description: Rohschicht, gefüllt vom Cloud-Run-Job ingest-pizzeria; alle Spalten STRING, eine Partition pro Version.
+    tables:
+      - name: datenausschnitt
+        description: Der Datenausschnitt der Pizzeria Da Luigi, eine Zeile pro Datum, Stunde und Kanal, unverändert aus der CSV.
