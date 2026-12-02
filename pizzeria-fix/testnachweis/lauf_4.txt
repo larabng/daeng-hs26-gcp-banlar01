@@ -1,0 +1,37 @@
+### Lauf 4, Datei test/datenausschnitt_stunde_fehlt.csv, Start 21:10:52
+Execution: 9ffd2c97-e63e-473a-b9ba-d9ce36e2a528
+Status: FAILED
+Start/Ende (UTC): 2026-12-02T21:10:53.417323883Z 2026-12-02T21:10:59.560597600Z
+Fehler: {"message":"BigQuery Job failed.","operation":{"configuration":{"jobType":"QUERY","query":{"priority":"INTERACTIVE","query":"CALL pizzeria_dwh_test.import_pruefung()","useLegacySql":false}},"etag":"Bp/yNAFHFTrAgFoCcSynYA==","id":"daeng-banlar01-x4q9:europe-west6.job_MihFIl0MzuAuHjTXhOzyp4eDQ45b","jobCreationReason":{"code":"REQUESTED"},"jobReference":{"jobId":"job_MihFIl0MzuAuHjTXhOzyp4eDQ45b","location":"europe-west6","projectId":"daeng-banlar01-x4q9"},"kind":"bigquery#job","principal_subject":"serviceAccount:<workflow-sa-email>","selfLink":"https://bigquery.googleapis.com/bigquery/v2/projects/daeng-banlar01-x4q9/jobs/job_MihFIl0MzuAuHjTXhOzyp4eDQ45b?location=europe-west6","statistics":{"creationTime":"1796245855024","endTime":"1796245859041","numChildJobs":"4","query":{"statementType":"SCRIPT","totalBytesBilled":"73400320","totalBytesProcessed":"38148","totalSlotMs":"5534"},"startTime":"1796245855061","totalBytesProcessed":"38148","totalSlotMs":"5534"},"status":{"errorResult":{"location":"query","message":"Query error: Importpruefung: 2 Pruefungen FAIL. I1: Ist 287 Zeilen an 12 Tagen, Soll 288 Zeilen (24 x 12 Tage) und mindestens 12 Tage (Staging); 1 Tage ohne 24 Zeilen, erster: 2026-10-10 mit 23 Zeilen | I2b: 1 Kombinationen fehlen, erste: 2026-10-10 14:00 Kasse (vor Ort + Telefon). Datei bleibt in landing_datenausschnitt (Quarantaene), siehe pizzeria_dwh_test.pruefergebnisse, pruef_zeit 2026-12-02 21:10:55.130495+00 at [daeng-banlar01
+--- Dry-Run Nachweis:
+Query successfully validated. Assuming the tables are not modified, running this query will process 9059 bytes of data.
+Query successfully validated. Assuming the tables are not modified, running this query will process 96664 bytes of data.
+--- Importpruefung / pruefungen():
++----------+--------------+-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------+
+|   zeit   |      nr      |    ergebnis     |                                                                        detail                                                                        |
++----------+--------------+-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------+
+| 22:10:55 | I1           | FAIL            | Ist 287 Zeilen an 12 Tagen, Soll 288 Zeilen (24 x 12 Tage) und mindestens 12 Tage (Staging); 1 Tage ohne 24 Zeilen, erster: 2026-10-10 mit 23 Zeilen |
+| 22:10:55 | I2a          | PASS            | 0 Zeilen mit leerem Schluessel, 0 mit leerer Kennzahl                                                                                                |
+| 22:10:55 | I2b          | FAIL            | 1 Kombinationen fehlen, erste: 2026-10-10 14:00 Kasse (vor Ort + Telefon)                                                                            |
+| 22:10:55 | I2c          | PASS            | 0 Tage der Fakten fehlen in der Datei                                                                                                                |
+| 22:10:55 | I3           | PASS            | 0 Werte nicht umwandelbar                                                                                                                            |
+| 22:10:55 | I4           | PASS            | 0 doppelte Schluessel                                                                                                                                |
+| 22:10:55 | I5a          | PASS            | 0 Zeilen mit negativen Werten                                                                                                                        |
+| 22:10:55 | I5b          | PASS            | 0 unbekannte Stunden, 0 unbekannte Kanaele                                                                                                           |
+| 22:10:55 | I5c          | PASS            | 0 Zeilen mit weniger Pizzen als Bestellungen                                                                                                         |
+| 22:10:55 | I6           | WARN            | neuestes Datum 2026-10-25, 38 Tage alt (Grenze 7)                                                                                                    |
+| 22:09:53 | pruefungen() | Zusammenfassung | 9 PASS, 0 FAIL                                                                                                                                       |
++----------+--------------+-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------+
+--- Pruefsummen:
++------+-----------------+--------+----------------------+
+|  ds  |     tabelle     | zeilen |      pruefsumme      |
++------+-----------------+--------+----------------------+
+| prod | dim_datum       |     12 |  4924310663659963680 |
+| prod | fakt            |    432 |   770431044262388904 |
+| prod | pruefergebnisse |     27 | -4652878881142334549 |
+| prod | stg             |    288 | -2866223820452786722 |
+| test | dim_datum       |     12 |  4924310663659963680 |
+| test | fakt            |    432 |   770431044262388904 |
+| test | landing         |    287 | -6538174360967338734 |
+| test | stg             |    288 | -2866223820452786722 |
++------+-----------------+--------+----------------------+

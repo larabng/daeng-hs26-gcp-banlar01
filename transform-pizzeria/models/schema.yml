@@ -1,0 +1,64 @@
+version: 2
+
+# Eingebaute Tests. Die Prüfungen, die Summen vergleichen, stehen als Singular-Tests unter tests/.
+
+models:
+  - name: stg_datenausschnitt
+    description: Neueste Version des Datenausschnitts, typisiert.
+    columns:
+      # Ohne Datum, Stunde oder Kanal lässt sich eine Zeile keinem Schlüssel der Fakten zuordnen.
+      - name: datum
+        tests: [not_null]
+      - name: stunde_id
+        tests: [not_null]
+      # Ein Kanal, den die Zuordnung nicht kennt, wird NULL. Früher hätte das Einfügen in die Fakten
+      # am NOT NULL gescheitert; hier fällt es schon im Staging auf.
+      - name: kanal_id
+        tests: [not_null]
+
+  - name: dim_datum
+    columns:
+      # Jeder Tag genau einmal, sonst vervielfacht ein Join mit den Fakten die Zahlen.
+      - name: datum_id
+        tests: [unique, not_null]
+
+  - name: dim_stunde
+    columns:
+      - name: stunde_id
+        tests: [unique, not_null]
+
+  - name: dim_kanal
+    columns:
+      - name: kanal_id
+        tests: [unique, not_null]
+
+  - name: dim_bestellstatus
+    columns:
+      - name: status_id
+        tests: [unique, not_null]
+
+  - name: fakt_bestellung_stunde
+    description: Grain Datum x Stunde x Kanal x Bestellstatus, neueste Version, bei jedem Lauf ersetzt.
+    columns:
+      # Prüfung 3 aus 05_pruefungen.sql: keine verwaisten Fremdschlüssel. Eine Faktenzeile ohne passende
+      # Dimension verschwindet in jeder Auswertung, die über die Dimension filtert.
+      - name: datum_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_datum'), field: datum_id}
+      - name: stunde_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_stunde'), field: stunde_id}
+      - name: kanal_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_kanal'), field: kanal_id}
+      - name: status_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_bestellstatus'), field: status_id}

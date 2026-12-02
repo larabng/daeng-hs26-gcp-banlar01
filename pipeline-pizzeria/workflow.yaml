@@ -1,0 +1,116 @@
+# Workflow pizzeria-elt: Ingest, dann Qualitätsprüfung, dann Transformation (Vorlage: pipeline/workflow.yaml).
+#
+# ingest-pizzeria -> Scan pizzeria-raw-quality -> check_gate -> transform-pizzeria
+# Jeder Schritt startet erst, wenn der vorige gelungen ist. Schlägt ein Schritt fehl, endet der
+# Workflow mit einem Fehler; die Alarmrichtlinie "Pizzeria Workflow fehlgeschlagen" meldet das per E-Mail.
+# Schliesst die Schranke, läuft die Transformation nicht, und die Marts behalten den letzten geprüften Stand.
+# Keine Wiederholungen: ein Fehler soll auffallen, nicht still ein zweites Mal laufen.
+#
+# Kein Argument: der Ingest-Job liest seine Standarddatei. Ein Override von DATEI bräuchte auf dem Job
+# run.jobs.runWithOverrides; Cloud Run Invoker erlaubt das nicht, und diese Rolle ist bewusst nicht vergeben.
+
+main:
+  steps:
+    - init:
+        assign:
+          # Projekt und Region liefert Workflows zur Laufzeit, damit dieselbe Datei in jedem Projekt läuft.
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+          - ingest_job: "ingest-pizzeria"
+          - transform_job: "transform-pizzeria"
+          - quality_scan: "pizzeria-raw-quality"
+          # Vor der Warteschleife anlegen: was erst in einer Schleife entsteht, ist danach nicht mehr sichtbar.
+          - scan_job: null
+
+    - run_ingest:
+        # Der Connector startet den Job und wartet, bis die Execution fertig ist. Scheitert sie, wirft der
+        # Connector einen Fehler, und der Workflow endet hier: ohne neue Rohdaten hat Prüfen keinen Sinn.
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${"projects/" + project + "/locations/" + location + "/jobs/" + ingest_job}
+          connector_params:
+            timeout: 900
+        result: ingest_execution
+
+    - run_quality_scan:
+        # Für Dataplex-Scans gibt es keinen Workflows-Connector, darum direkt die REST-API.
+        # OAuth2: Workflows meldet sich als workflow-sa an, ohne Schlüssel. Kehrt sofort zurück.
+        call: http.post
+        args:
+          url: ${"https://dataplex.googleapis.com/v1/projects/" + project + "/locations/" + location + "/dataScans/" + quality_scan + ":run"}
+          auth:
+            type: OAuth2
+        result: scan_run
+
+    - wait_for_scan:
+        # Alle 15 Sekunden nachfragen, höchstens 60 Mal, also 15 Minuten. Bleibt der Scan länger
+        # unfertig, lässt ihn check_gate nicht durch.
+        for:
+          value: poll
+          range: [1, 60]
+          steps:
+            - get_scan_job:
+                call: http.get
+                args:
+                  url: ${"https://dataplex.googleapis.com/v1/" + scan_run.body.job.name}
+                  query:
+                    # FULL, sonst fehlt das Ergebnis der einzelnen Regeln.
+                    view: FULL
+                  auth:
+                    type: OAuth2
+                result: scan_response
+            - remember_scan_job:
+                assign:
+                  - scan_job: ${scan_response.body}
+            - stop_when_finished:
+                switch:
+                  - condition: ${scan_job.state in ["SUCCEEDED", "FAILED", "CANCELLED"]}
+                    next: break
+            - pause:
+                call: sys.sleep
+                args:
+                  seconds: 15
+
+    - check_gate:
+        # Die Qualitätsschranke: schlechte Rohdaten erreichen die Marts nicht. Die Marts behalten dann den
+        # letzten geprüften Stand. SUCCEEDED heisst nur, dass der Scan gelaufen ist; ob die Regeln erfüllt
+        # sind, sagt passed. Die API lässt passed weg, wenn es false ist, darum der Standardwert false.
+        switch:
+          - condition: ${scan_job.state != "SUCCEEDED" or not(default(map.get(scan_job, ["dataQualityResult", "passed"]), false))}
+            steps:
+              - init_failed_rules:
+                  assign:
+                    - failed_rules: []
+              - collect_failed_rules:
+                  for:
+                    value: rule_result
+                    in: ${default(map.get(scan_job, ["dataQualityResult", "rules"]), [])}
+                    steps:
+                      - remember_if_failed:
+                          switch:
+                            - condition: ${not(default(map.get(rule_result, "passed"), false))}
+                              steps:
+                                - add_rule:
+                                    assign:
+                                      - failed_rules: ${list.concat(failed_rules, rule_result.rule.name)}
+              - stop_pipeline:
+                  # In einfachen Anführungszeichen, weil YAML ": " sonst als neuen Schlüssel liest.
+                  raise: '${"Qualitätsschranke geschlossen. Scan-Job " + scan_job.name + ", Zustand " + scan_job.state + ", nicht bestandene Regeln: " + json.encode_to_string(failed_rules)}'
+
+    - run_transform:
+        # dbt build endet mit einem Fehler, wenn ein Test fehlschlägt; dann scheitert auch dieser Schritt.
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${"projects/" + project + "/locations/" + location + "/jobs/" + transform_job}
+          connector_params:
+            # Der Job selbst darf 20 Minuten laufen.
+            timeout: 1800
+        result: transform_execution
+
+    - done:
+        # Die Namen führen in Console und Logs direkt zu den einzelnen Läufen.
+        return:
+          ingest_execution: ${ingest_execution.response.name}
+          scan_job: ${scan_job.name}
+          passed: ${scan_job.dataQualityResult.passed}
+          transform_execution: ${transform_execution.response.name}

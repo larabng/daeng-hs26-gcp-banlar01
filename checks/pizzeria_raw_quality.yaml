@@ -1,0 +1,108 @@
+# Regelwerk für den Dataplex-Data-Quality-Scan pizzeria-raw-quality auf pizzeria_raw.datenausschnitt.
+# In pizzeria_raw sind alle Spalten STRING (Rohschicht). Die Regeln wandeln deshalb selbst mit SAFE_CAST um.
+# pizzeria_raw.datenausschnitt hält mehrere Versionen, eine pro Partition (_PARTITIONDATE). Was für eine
+# Version gelten muss, prüfen wir pro Partition, nicht über die ganze Tabelle.
+# Die Regeln entsprechen der Importprüfung import_pruefung() in pizzeria-fix/04_import_pruefung.sql
+# (I2a, I4, I3/I5a, I5b, I1). Grundlage der Schwellen: Profil vom 02.12.2026 (pizzeria-fix/02_profil.sql).
+
+rules:
+  # datum fehlt nie: ohne Datum lässt sich die Zeile keinem Tag zuordnen (Importprüfung I2a).
+  # Zeilenregel: jede Zeile gehört zu genau einer Version, darum gilt sie automatisch auch pro Version.
+  - name: datum-not-null
+    column: datum
+    dimension: COMPLETENESS
+    nonNullExpectation: {}
+    threshold: 1.0
+
+  # stunde fehlt nie: sie ist Teil des Schlüssels (datum, stunde, quelle_kanal).
+  - name: stunde-not-null
+    column: stunde
+    dimension: COMPLETENESS
+    nonNullExpectation: {}
+    threshold: 1.0
+
+  # quelle_kanal fehlt nie: ohne Kanal lässt sich die Zeile nicht auf dim_kanal abbilden.
+  - name: quelle-kanal-not-null
+    column: quelle_kanal
+    dimension: COMPLETENESS
+    nonNullExpectation: {}
+    threshold: 1.0
+
+  # (datum, stunde, quelle_kanal) ist innerhalb einer Version eindeutig: das ist der Grain der Datei (Importprüfung I4).
+  # Pro Version, weil dieselbe Kombination in jeder neuen Version wieder vorkommt; über die ganze Tabelle
+  # würde die Regel ab der zweiten Version fehlschlagen, obwohl die Daten in Ordnung sind.
+  # Eine SQL-Assertion besteht, wenn die Abfrage keine Zeilen liefert; jede Zeile ist ein Duplikat.
+  # Direkt auf die Tabelle statt ${data()}, damit die Pseudo-Spalte _PARTITIONDATE sicher verfügbar ist.
+  - name: schluessel-unique-per-version
+    dimension: UNIQUENESS
+    sqlAssertion:
+      sqlStatement: |
+        SELECT _PARTITIONDATE AS version_date, datum, stunde, quelle_kanal, COUNT(*) AS anzahl
+        FROM `daeng-banlar01-x4q9.pizzeria_raw.datenausschnitt`
+        GROUP BY version_date, datum, stunde, quelle_kanal
+        HAVING COUNT(*) > 1
+
+  # Die drei Mengen sind ganze Zahlen und nicht negativ, wenn sie gefüllt sind (Importprüfung I3 und I5a).
+  # Leer ist erlaubt: bestellungen_abgelehnt_app ist bei der Kasse immer leer. Ein Wert wie "abc" fällt durch,
+  # weil SAFE_CAST dann NULL liefert und die Bedingung falsch wird.
+  # Zeilenregel, gilt darum automatisch pro Version.
+  - name: mengen-umwandelbar-und-nicht-negativ
+    dimension: VALIDITY
+    rowConditionExpectation:
+      sqlExpression: |
+        (bestellungen_angenommen IS NULL OR SAFE_CAST(TRIM(bestellungen_angenommen) AS INT64) >= 0)
+        AND (bestellungen_abgelehnt_app IS NULL OR SAFE_CAST(TRIM(bestellungen_abgelehnt_app) AS INT64) >= 0)
+        AND (pizzen IS NULL OR SAFE_CAST(TRIM(pizzen) AS INT64) >= 0)
+    threshold: 1.0
+
+  # temperatur_ist_c ist eine ganze Zahl, wenn sie gefüllt ist (Importprüfung I3). Nicht ">= 0":
+  # eine Temperatur darf negativ sein, darum steht sie nicht in der Regel für die Mengen.
+  # Leer ist erlaubt. ignoreNull geht bei rowConditionExpectation nicht, darum steht IS NULL in der Bedingung.
+  - name: temperatur-umwandelbar
+    column: temperatur_ist_c
+    dimension: VALIDITY
+    rowConditionExpectation:
+      sqlExpression: temperatur_ist_c IS NULL OR SAFE_CAST(TRIM(temperatur_ist_c) AS INT64) IS NOT NULL
+    threshold: 1.0
+
+  # quelle_kanal hat nur die zwei Werte, die 03_elt.sql auf dim_kanal abbildet (Kasse 9, App 10; Importprüfung I5b).
+  # Ein neuer Kanal soll auffallen, bevor die Transformation ihn als kanal_id NULL verliert.
+  - name: quelle-kanal-bekannt
+    column: quelle_kanal
+    dimension: VALIDITY
+    setExpectation:
+      values:
+        - "Kasse (vor Ort + Telefon)"
+        - "App"
+    threshold: 1.0
+
+  # stunde liegt im Betrachtungsfenster 11:00 bis 22:00, genau die Zeilen von dim_stunde (Importprüfung I5b).
+  - name: stunde-11-bis-22
+    column: stunde
+    dimension: VALIDITY
+    setExpectation:
+      values: ["11:00", "12:00", "13:00", "14:00", "15:00", "16:00",
+               "17:00", "18:00", "19:00", "20:00", "21:00", "22:00"]
+    threshold: 1.0
+
+  # Jeder Tag hat in jeder Version genau 24 Zeilen, 12 Stunden x 2 Kanäle (Importprüfung I1).
+  # Eine fehlende oder doppelte Zeile, ein abgeschnittener Tag fallen so auf.
+  # Pro Version, weil über die ganze Tabelle zwei Versionen mit demselben Tag 48 Zeilen ergäben.
+  # Jede gelieferte Zeile ist ein Tag mit falscher Zeilenzahl.
+  - name: tag-24-zeilen-pro-version
+    dimension: VOLUME
+    sqlAssertion:
+      sqlStatement: |
+        SELECT _PARTITIONDATE AS version_date, datum, COUNT(*) AS zeilen
+        FROM `daeng-banlar01-x4q9.pizzeria_raw.datenausschnitt`
+        GROUP BY version_date, datum
+        HAVING COUNT(*) != 24
+
+# Letztes Ergebnis auch im Katalog veröffentlichen, damit es in der BigQuery-Console
+# direkt bei der Tabelle im Tab Data Quality steht, ohne Abfrage auf checks.
+catalogPublishingEnabled: true
+
+# Ergebnisse pro Lauf und Regel nach BigQuery, damit man sie über die Zeit abfragen kann.
+postScanActions:
+  bigqueryExport:
+    resultsTable: //bigquery.googleapis.com/projects/daeng-banlar01-x4q9/datasets/checks/tables/pizzeria_raw_quality

@@ -1,0 +1,14 @@
+pizzeria:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      # oauth = Application Default Credentials: im Job die Identität transform-sa, lokal das eigene Konto.
+      # Kein Schlüssel im Repo.
+      method: oauth
+      # Die Projekt-ID kommt aus der Umgebung, damit sie in keiner Datei steht.
+      project: "{{ env_var('DBT_PROJECT') }}"
+      dataset: pizzeria_staging
+      location: europe-west6
+      threads: 4
+      job_execution_timeout_seconds: 300
