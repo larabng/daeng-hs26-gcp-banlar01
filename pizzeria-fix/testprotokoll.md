@@ -32,7 +32,7 @@ Prüfsumme Fakten in **allen** Läufen, in Test und Prod: 432 Zeilen, `770431044
 **Lauf 0, Ursache und Korrektur:**
 - *Ursache:* In `04_import_pruefung.sql`, Teil `verteilung`, hatten die Tabelle `typ` und die Kanal-Zuordnung `k` beide eine Spalte `kanal_txt`. BigQuery brach ab mit „Column name kanal_txt is ambiguous at [import_pruefung:139:25]“. Der Dry-Run von `CREATE PROCEDURE` hatte das nicht erkannt, weil er nur die Syntax prüft.
 - *Korrektur:* Alle Spalten in `verteilung` sind jetzt mit Tabellennamen geschrieben (`typ.…`), und die Spalte in `k` heisst `k_txt`. Seitdem wird vor dem Anlegen einer Prozedur auch ihr Inhalt per Dry-Run geprüft. Das betrifft die Importprüfung, beide MERGE und die Schutzabfrage von `uebernehmen`.
-- *Auswirkung:* Das Laden funktionierte, Rechte und Workflow waren also in Ordnung. Staging und Fakten blieben unverändert. Der Alarm löste aus.
+- *Auswirkung:* Das Laden funktionierte, Rechte und Workflow waren also in Ordnung. Staging und Fakten blieben unverändert. Monitoring öffnete einen Vorfall (siehe **Alarm** unten).
 - Ein eigenes Protokoll von Lauf 0 gibt es nicht (`lauf_1.txt` wurde beim neuen Lauf 1 überschrieben). Die Angaben stammen aus dem Chatverlauf und aus Cloud Monitoring.
 
 **Beobachtungen:**
@@ -41,7 +41,7 @@ Prüfsumme Fakten in **allen** Läufen, in Test und Prod: 432 Zeilen, `770431044
 * I5c blieb in Lauf 5 PASS, weil sich `abc` nicht vergleichen lässt. Den Fehler meldet I3.
 * `pizzeria_dwh` (Prod) blieb in allen Testläufen unverändert, auch `pruefergebnisse` (27 Zeilen).
 
-**Alarm:** Cloud Monitoring zählte 4 FAILED-Executions von `pizzeria-pipeline` (Läufe 0, 3, 4, 5). Die Alarm-E-Mail zum Test „doppelt“ (22:10) ist angekommen (im Chat bestätigt am 02.12.2026).
+**Alarm (korrigiert am 03.12.2026):** Cloud Monitoring zählte 4 FAILED-Executions von `pizzeria-pipeline` (Läufe 0, 3, 4, 5) und öffnete dafür **einen** Vorfall der Richtlinie „Pizzeria Workflow fehlgeschlagen“: offen 22:09:38 bis 22:20:06 CH, ausgelöst durch Lauf 0; die Läufe 3–5 fielen in dasselbe 5-Minuten-Fenster und damit in denselben Vorfall. Der Filter war um 21:59 CH, also vor den Tests, auf `pizzeria-pipeline` erweitert worden. Ob zu diesem Vorfall eine E-Mail zugestellt wurde, ist nicht belegt (Monitoring belegt das Öffnen, nicht die Zustellung). Belegt angekommen ist die Alarm-E-Mail zu Lektion 2, Test (b): Vorfall `pizzeria-elt`, geöffnet 23:55:37 CH (siehe `lektion2/NACHWEIS.md`).
 
 ## Erster Lauf in Prod (pizzeria_dwh)
 

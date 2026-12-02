@@ -125,7 +125,7 @@ Dokumentation: Owner Daniele (Daten), fachliche Eskalation Darren, Reaktion: Exe
 
 **Vorfall aus Test (b):** geöffnet 22:55:37 UTC (23:55:37 CH), Ressource `workflow_id: pizzeria-elt`, Zustand OPEN, von selbst
 geschlossen 23:00:40 (Ereignis, kein Zustand; `notificationPrompts: OPENED`, also eine E-Mail beim Öffnen).
-Nachweis über `GET monitoring.googleapis.com/v3/projects/…/alerts`.
+Nachweis über `GET monitoring.googleapis.com/v3/projects/…/alerts`. Die Alarm-E-Mail zu diesem Vorfall ist angekommen (bestätigt am 03.12.2026).
 
 ## Selbst prüfen (aus LEKTION-2.md, sinngemäss)
 
@@ -144,7 +144,7 @@ Nachweis über `GET monitoring.googleapis.com/v3/projects/…/alerts`.
 | 5 | Workflow-Execution erfolgreich | (a), (c) und Zeitplan-Lauf SUCCEEDED |
 | 5 | „Ausgeführt von“ `workflow-sa` | `ingest-pizzeria-xrdjr/qxzl7/fs5n9`, `transform-pizzeria-l84ct/gsrz7/bbl75` |
 | 6 | Zeitplan zeigt auf den Workflow | `…/workflows/pizzeria-elt/executions`, nächster Lauf Mo 06:00 |
-| 7 | Vorfall in Monitoring | geöffnet 22:55:37, `pizzeria-elt`; E-Mail im eigenen Postfach zu prüfen |
+| 7 | Vorfall in Monitoring, E-Mail | geöffnet 22:55:37 UTC (23:55:37 CH), `pizzeria-elt`; Alarm-E-Mail angekommen (bestätigt am 03.12.2026) |
 
 ## Unterschied zur alten pizzeria-pipeline
 
