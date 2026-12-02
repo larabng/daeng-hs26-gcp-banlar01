@@ -1,0 +1,40 @@
+{
+  "alertStrategy": {
+    "autoClose": "1800s",
+    "notificationPrompts": [
+      "OPENED"
+    ]
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "conditionThreshold": {
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "crossSeriesReducer": "REDUCE_SUM",
+            "perSeriesAligner": "ALIGN_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "duration": "0s",
+        "filter": "resource.type = \"workflows.googleapis.com/Workflow\" AND resource.label.workflow_id = \"pizzeria-pruefungen\" AND metric.type = \"workflows.googleapis.com/finished_execution_count\" AND metric.labels.status = \"FAILED\"",
+        "trigger": {
+          "count": 1
+        }
+      },
+      "displayName": "Workflow pizzeria-pruefungen fehlgeschlagen",
+      "name": "projects/daeng-banlar01-x4q9/alertPolicies/5452976714559600049/conditions/5452976714559598812"
+    }
+  ],
+  "displayName": "Pizzeria Workflow fehlgeschlagen",
+  "documentation": {
+    "content": "\u00d6ffne in der Console Workflows \u2192 pizzeria-pruefungen \u2192 Executions und dort die fehlgeschlagene Execution. Die Fehlermeldung nennt die Pr\u00fcfungen mit FAIL und die pruef_zeit. Alle Ergebnisse dieses Laufs stehen in pizzeria_dwh.pruefergebnisse mit dieser pruef_zeit.",
+    "mimeType": "text/markdown"
+  },
+  "enabled": true,
+  "name": "projects/daeng-banlar01-x4q9/alertPolicies/5452976714559600049",
+  "notificationChannels": [
+    "projects/daeng-banlar01-x4q9/notificationChannels/15121131607395052084"
+  ]
+}

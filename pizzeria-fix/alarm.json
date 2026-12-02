@@ -1,0 +1,40 @@
+{
+  "alertStrategy": {
+    "autoClose": "1800s",
+    "notificationPrompts": [
+      "OPENED"
+    ]
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "conditionThreshold": {
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "crossSeriesReducer": "REDUCE_SUM",
+            "perSeriesAligner": "ALIGN_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "duration": "0s",
+        "filter": "resource.type = \"workflows.googleapis.com/Workflow\" AND resource.label.workflow_id = one_of(\"pizzeria-pipeline\", \"pizzeria-pruefungen\") AND metric.type = \"workflows.googleapis.com/finished_execution_count\" AND metric.labels.status = \"FAILED\"",
+        "trigger": {
+          "count": 1
+        }
+      },
+      "displayName": "Workflow pizzeria-pipeline oder pizzeria-pruefungen fehlgeschlagen",
+      "name": "projects/daeng-banlar01-x4q9/alertPolicies/5452976714559600049/conditions/5452976714559598812"
+    }
+  ],
+  "displayName": "Pizzeria Workflow fehlgeschlagen",
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "**Owner:** Daniele (Daten) \u00b7 **Fachliche Eskalation:** Darren\n\n**Reaktion**\n1. **Execution \u00f6ffnen:** Console \u2192 Workflows \u2192 `pizzeria-pipeline` (oder `pizzeria-pruefungen`) \u2192 Executions \u2192 fehlgeschlagene Execution. Die Fehlermeldung nennt den Schritt, die Pr\u00fcfungen mit FAIL samt Detail und die `pruef_zeit`.\n2. **pruefergebnisse f\u00fcr die pruef_zeit lesen:** `SELECT nr, pruefung, ergebnis, detail FROM <dataset>.pruefergebnisse WHERE pruef_zeit = TIMESTAMP '<pruef_zeit>' ORDER BY nr`\n3. **Landezone (Quarant\u00e4ne) pr\u00fcfen:** `<dataset>.landing_datenausschnitt` enth\u00e4lt die abgelehnte Datei unver\u00e4ndert.\n\nBis zur Korrektur gilt der letzte gepr\u00fcfte Stand im Star Schema (Staging und Fakten werden bei einem FAIL der Importpr\u00fcfung nicht ver\u00e4ndert)."
+  },
+  "enabled": true,
+  "name": "projects/daeng-banlar01-x4q9/alertPolicies/5452976714559600049",
+  "notificationChannels": [
+    "projects/daeng-banlar01-x4q9/notificationChannels/15121131607395052084"
+  ]
+}

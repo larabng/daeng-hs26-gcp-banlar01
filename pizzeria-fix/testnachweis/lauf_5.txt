@@ -1,0 +1,37 @@
+### Lauf 5, Datei test/datenausschnitt_pizzen_abc.csv, Start 21:11:20
+Execution: d6b8bd83-70fc-472a-96b1-f8bc35d91981
+Status: FAILED
+Start/Ende (UTC): 2026-12-02T21:11:22.147802263Z 2026-12-02T21:11:28.516873525Z
+Fehler: {"message":"BigQuery Job failed.","operation":{"configuration":{"jobType":"QUERY","query":{"priority":"INTERACTIVE","query":"CALL pizzeria_dwh_test.import_pruefung()","useLegacySql":false}},"etag":"ue/YXTTzH01q6Dx6OyokBQ==","id":"daeng-banlar01-x4q9:europe-west6.job_RtFVHQJZjNGXQdZTSWqwGpsQ-7kg","jobCreationReason":{"code":"REQUESTED"},"jobReference":{"jobId":"job_RtFVHQJZjNGXQdZTSWqwGpsQ-7kg","location":"europe-west6","projectId":"daeng-banlar01-x4q9"},"kind":"bigquery#job","principal_subject":"serviceAccount:<workflow-sa-email>","selfLink":"https://bigquery.googleapis.com/bigquery/v2/projects/daeng-banlar01-x4q9/jobs/job_RtFVHQJZjNGXQdZTSWqwGpsQ-7kg?location=europe-west6","statistics":{"creationTime":"1796245883965","endTime":"1796245887723","numChildJobs":"4","query":{"statementType":"SCRIPT","totalBytesBilled":"73400320","totalBytesProcessed":"39603","totalSlotMs":"5348"},"startTime":"1796245883998","totalBytesProcessed":"39603","totalSlotMs":"5348"},"status":{"errorResult":{"location":"query","message":"Query error: Importpruefung: 1 Pruefungen FAIL. I3: 1 Werte nicht umwandelbar, erster: pizzen = \"abc\" (datum 2026-10-17, stunde 15:00, Kasse (vor Ort + Telefon)). Datei bleibt in landing_datenausschnitt (Quarantaene), siehe pizzeria_dwh_test.pruefergebnisse, pruef_zeit 2026-12-02 21:11:24.059362+00 at [daeng-banlar01-x4q9.pizzeria_dwh_test.import_pruefung:232:1]","reason":"invalidQuery"},"state":"DONE"},"user_email":"pruefungen-sa@d
+--- Dry-Run Nachweis:
+Query successfully validated. Assuming the tables are not modified, running this query will process 9785 bytes of data.
+Query successfully validated. Assuming the tables are not modified, running this query will process 96736 bytes of data.
+--- Importpruefung / pruefungen():
++----------+--------------+-----------------+--------------------------------------------------------------------------------------------------------------------+
+|   zeit   |      nr      |    ergebnis     |                                                       detail                                                       |
++----------+--------------+-----------------+--------------------------------------------------------------------------------------------------------------------+
+| 22:11:24 | I1           | PASS            | Ist 288 Zeilen an 12 Tagen, Soll 288 Zeilen (24 x 12 Tage) und mindestens 12 Tage (Staging); 0 Tage ohne 24 Zeilen |
+| 22:11:24 | I2a          | PASS            | 0 Zeilen mit leerem Schluessel, 0 mit leerer Kennzahl                                                              |
+| 22:11:24 | I2b          | PASS            | 0 Kombinationen fehlen                                                                                             |
+| 22:11:24 | I2c          | PASS            | 0 Tage der Fakten fehlen in der Datei                                                                              |
+| 22:11:24 | I3           | FAIL            | 1 Werte nicht umwandelbar, erster: pizzen = "abc" (datum 2026-10-17, stunde 15:00, Kasse (vor Ort + Telefon))      |
+| 22:11:24 | I4           | PASS            | 0 doppelte Schluessel                                                                                              |
+| 22:11:24 | I5a          | PASS            | 0 Zeilen mit negativen Werten                                                                                      |
+| 22:11:24 | I5b          | PASS            | 0 unbekannte Stunden, 0 unbekannte Kanaele                                                                         |
+| 22:11:24 | I5c          | PASS            | 0 Zeilen mit weniger Pizzen als Bestellungen                                                                       |
+| 22:11:24 | I6           | WARN            | neuestes Datum 2026-10-25, 38 Tage alt (Grenze 7)                                                                  |
+| 22:09:53 | pruefungen() | Zusammenfassung | 9 PASS, 0 FAIL                                                                                                     |
++----------+--------------+-----------------+--------------------------------------------------------------------------------------------------------------------+
+--- Pruefsummen:
++------+-----------------+--------+----------------------+
+|  ds  |     tabelle     | zeilen |      pruefsumme      |
++------+-----------------+--------+----------------------+
+| prod | dim_datum       |     12 |  4924310663659963680 |
+| prod | fakt            |    432 |   770431044262388904 |
+| prod | pruefergebnisse |     27 | -4652878881142334549 |
+| prod | stg             |    288 | -2866223820452786722 |
+| test | dim_datum       |     12 |  4924310663659963680 |
+| test | fakt            |    432 |   770431044262388904 |
+| test | landing         |    288 |  6982627516102403500 |
+| test | stg             |    288 | -2866223820452786722 |
++------+-----------------+--------+----------------------+
