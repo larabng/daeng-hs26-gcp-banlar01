@@ -1,0 +1,37 @@
+### Prod-Lauf, Standarddatei, Start 21:15:23
+Execution: aa529fce-69a4-400a-a8e1-b3cf4e190f8f
+Status: SUCCEEDED
+Start/Ende (UTC): 2026-12-02T21:15:25.312859515Z 2026-12-02T21:15:48.862186759Z
+Ergebnis: {"dataset":"pizzeria_dwh","datei":"gs://daeng-banlar01-x4q9-raw/pizzeria/datenausschnitt_v1.csv","jobs":{"import_pruefung":"job_gPFUEQEcVJeUW8Q608HjmRFv-emB","laden":"job_TIgXYjHFspgUXBruVGSdwE7P6pn6","pruefungen":"job_hdP7CuV6KJgvZgO7qGGE5PH77o4U","uebernehmen":"job_kP6ViQWLpLkfZUm0TOUqAlYiy_L-"}}
+--- Dry-Run:
+Query successfully validated. Assuming the tables are not modified, running this query will process 2326 bytes of data.
+Query successfully validated. Assuming the tables are not modified, running this query will process 98861 bytes of data.
+--- Importpruefung / pruefungen() in pizzeria_dwh:
++----------+--------------+-----------------+--------------------------------------------------------------------------------------------------------------------+
+|   zeit   |      nr      |    ergebnis     |                                                       detail                                                       |
++----------+--------------+-----------------+--------------------------------------------------------------------------------------------------------------------+
+| 22:15:27 | I1           | PASS            | Ist 288 Zeilen an 12 Tagen, Soll 288 Zeilen (24 x 12 Tage) und mindestens 12 Tage (Staging); 0 Tage ohne 24 Zeilen |
+| 22:15:27 | I2a          | PASS            | 0 Zeilen mit leerem Schluessel, 0 mit leerer Kennzahl                                                              |
+| 22:15:27 | I2b          | PASS            | 0 Kombinationen fehlen                                                                                             |
+| 22:15:27 | I2c          | PASS            | 0 Tage der Fakten fehlen in der Datei                                                                              |
+| 22:15:27 | I3           | PASS            | 0 Werte nicht umwandelbar                                                                                          |
+| 22:15:27 | I4           | PASS            | 0 doppelte Schluessel                                                                                              |
+| 22:15:27 | I5a          | PASS            | 0 Zeilen mit negativen Werten                                                                                      |
+| 22:15:27 | I5b          | PASS            | 0 unbekannte Stunden, 0 unbekannte Kanaele                                                                         |
+| 22:15:27 | I5c          | PASS            | 0 Zeilen mit weniger Pizzen als Bestellungen                                                                       |
+| 22:15:27 | I6           | WARN            | neuestes Datum 2026-10-25, 38 Tage alt (Grenze 7)                                                                  |
+| 22:15:44 | pruefungen() | Zusammenfassung | 9 PASS, 0 FAIL                                                                                                     |
++----------+--------------+-----------------+--------------------------------------------------------------------------------------------------------------------+
+--- Pruefsummen nachher:
++------+-----------------+--------+----------------------+
+|  ds  |     tabelle     | zeilen |      pruefsumme      |
++------+-----------------+--------+----------------------+
+| prod | dim_datum       |     12 |  4924310663659963680 |
+| prod | fakt            |    432 |   770431044262388904 |
+| prod | pruefergebnisse |     46 |   -39361601587806298 |
+| prod | stg             |    288 | -2866223820452786722 |
+| test | dim_datum       |     12 |  4924310663659963680 |
+| test | fakt            |    432 |   770431044262388904 |
+| test | landing         |    288 | -2866223820452786722 |
+| test | stg             |    288 | -2866223820452786722 |
++------+-----------------+--------+----------------------+

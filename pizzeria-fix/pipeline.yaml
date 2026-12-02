@@ -1,0 +1,112 @@
+# Workflow pizzeria-pipeline: laden -> import_pruefung -> uebernehmen -> pruefungen
+#
+# 1. laden:           LOAD DATA OVERWRITE <dataset>.landing_datenausschnitt (01_load.sql)
+# 2. import_pruefung: CALL <dataset>.import_pruefung()  (04_import_pruefung.sql)
+# 3. uebernehmen:     CALL <dataset>.uebernehmen()      (06_uebernehmen.sql)
+# 4. pruefungen:      CALL <dataset>.pruefungen()       (05_pruefungen.sql, unveraendert)
+#
+# Scheitert ein Schritt, wirft der BigQuery-Connector einen Fehler, die folgenden Schritte laufen
+# nicht, und die Execution endet mit FAILED. Die Alarmrichtlinie "Pizzeria Workflow fehlgeschlagen"
+# meldet das per E-Mail. Scheitert die Importpruefung, wird nicht transformiert: Staging und
+# Star Schema behalten den letzten geprueften Stand, die Datei bleibt in der Landezone (Quarantaene).
+#
+# Argumente:
+#   dataset (Pflicht): pizzeria_dwh oder pizzeria_dwh_test
+#   datei   (optional): Standard gs://<projekt>-raw/pizzeria/datenausschnitt_v1.csv.
+#           Andere Dateien nur unter gs://<projekt>-raw/test/ und nur mit pizzeria_dwh_test.
+# Zeitplan: {"dataset": "pizzeria_dwh"}. Test: {"dataset": "pizzeria_dwh_test", "datei": "gs://.../test/x.csv"}
+# Keine Wiederholungen: Ein FAIL soll auffallen und nicht still ein zweites Mal laufen.
+# Laeuft als pruefungen-sa (bigquery.jobUser, WRITER auf beiden Datasets, storage.objectViewer auf dem Bucket).
+
+main:
+  params: [args]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - dataset: ${args.dataset}
+          - standard_datei: ${"gs://" + project + "-raw/pizzeria/datenausschnitt_v1.csv"}
+          - datei: ${default(map.get(args, "datei"), standard_datei)}
+          # Teile der LOAD-DATA-Anweisung als feste Texte (ein Ausdruck darf hoechstens 400 Zeichen haben)
+          - load_spalten: "(datum STRING, wochentag STRING, stunde STRING, quelle_kanal STRING, bestellungen_angenommen STRING, bestellungen_abgelehnt_app STRING, pizzen STRING, wetter_prognose_do STRING, wetter_ist STRING, temperatur_ist_c STRING, event STRING)"
+          - load_optionen: "format = 'CSV', field_delimiter = ';', skip_leading_rows = 1, encoding = 'UTF8'"
+
+    - check_dataset:
+        # Der Name wird in die SQL-Anweisung eingesetzt, darum nur bekannte Datasets.
+        switch:
+          - condition: ${not(dataset in ["pizzeria_dwh", "pizzeria_dwh_test"])}
+            steps:
+              - stop_unknown_dataset:
+                  raise: ${"Unbekanntes Dataset " + dataset}
+
+    - check_datei:
+        # Auch der Dateiname wird in die SQL-Anweisung eingesetzt: nur die Standarddatei oder eine
+        # CSV unter test/ (nur Buchstaben, Ziffern, _ . -), und Testdateien nie nach pizzeria_dwh.
+        switch:
+          - condition: ${datei == standard_datei}
+            next: laden
+          - condition: ${dataset == "pizzeria_dwh_test" and text.match_regex(datei, "^gs://" + project + "-raw/test/[A-Za-z0-9_.-]+[.]csv$")}
+            next: laden
+        next: stop_unknown_datei
+
+    - stop_unknown_datei:
+        raise: '${"Datei nicht erlaubt fuer " + dataset + ": " + datei}'
+
+    - laden:
+        call: bq_ausfuehren
+        args:
+          project: ${project}
+          sql: >-
+            ${"LOAD DATA OVERWRITE " + dataset + ".landing_datenausschnitt " + load_spalten + " FROM FILES (" + load_optionen + ", uris = ['" + datei + "'])"}
+        result: job_laden
+
+    - import_pruefung:
+        call: bq_ausfuehren
+        args:
+          project: ${project}
+          sql: ${"CALL " + dataset + ".import_pruefung()"}
+        result: job_import_pruefung
+
+    - uebernehmen:
+        call: bq_ausfuehren
+        args:
+          project: ${project}
+          sql: ${"CALL " + dataset + ".uebernehmen()"}
+        result: job_uebernehmen
+
+    - pruefungen:
+        call: bq_ausfuehren
+        args:
+          project: ${project}
+          sql: ${"CALL " + dataset + ".pruefungen()"}
+        result: job_pruefungen
+
+    - done:
+        return:
+          dataset: ${dataset}
+          datei: ${datei}
+          jobs:
+            laden: ${job_laden}
+            import_pruefung: ${job_import_pruefung}
+            uebernehmen: ${job_uebernehmen}
+            pruefungen: ${job_pruefungen}
+
+# Startet eine Abfrage in europe-west6 und wartet, bis sie fertig ist. Scheitert der Job, wirft der
+# Connector einen Fehler mit der Meldung von BigQuery (bei den Pruefungen: die FAIL-Details).
+bq_ausfuehren:
+  params: [project, sql]
+  steps:
+    - run:
+        call: googleapis.bigquery.v2.jobs.insert
+        args:
+          projectId: ${project}
+          body:
+            jobReference:
+              location: europe-west6
+            configuration:
+              query:
+                useLegacySql: false
+                query: ${sql}
+        result: job
+    - ret:
+        return: ${job.jobReference.jobId}
